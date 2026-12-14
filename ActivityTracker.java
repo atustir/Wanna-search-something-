@@ -3,10 +3,12 @@ package com.levilauncher.ingamebrowser;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
+import android.util.Log;
 import java.lang.reflect.Field;
 import java.util.Map;
 
 public final class ActivityTracker {
+    private static final String TAG = "WannaSearch";
     private static volatile Activity current;
     private static boolean initialized;
 
@@ -17,27 +19,40 @@ public final class ActivityTracker {
         initialized = true;
         try {
             Application app = currentApplication();
-            if (app == null) return;
+            if (app == null) {
+                Log.w(TAG, "ActivityTracker.init: currentApplication() is null, lifecycle callback not registered");
+                return;
+            }
             app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override public void onActivityResumed(Activity a) { current = a; }
+                @Override public void onActivityStarted(Activity a) { if (current == null) current = a; }
                 @Override public void onActivityCreated(Activity a, Bundle b) { if (current == null) current = a; }
                 @Override public void onActivityDestroyed(Activity a) { if (current == a) current = null; }
-                @Override public void onActivityStarted(Activity a) {}
                 @Override public void onActivityPaused(Activity a) {}
                 @Override public void onActivityStopped(Activity a) {}
                 @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
             });
-        } catch (Throwable ignored) {
+            Log.i(TAG, "ActivityTracker.init: lifecycle callback registered");
+        } catch (Throwable t) {
+            Log.w(TAG, "ActivityTracker.init failed", t);
         }
     }
 
     // The mod loads after the game Activity is already resumed, so the
-    // lifecycle callbacks alone never fire: scan for the live Activity too.
+    // lifecycle callbacks alone may never fire for it: scan for the live
+    // Activity too, trying two independent methods so one being blocked
+    // (e.g. hidden-API restrictions on some Android builds) doesn't sink
+    // Activity discovery entirely.
     public static Activity get() {
         Activity a = current;
         if (usable(a)) return a;
         a = scanActivityThread();
-        if (a == null) a = gameInstance();
+        if (a != null) {
+            Log.i(TAG, "Activity found via ActivityThread scan: " + a.getClass().getName());
+        } else {
+            a = gameInstance();
+            if (a != null) Log.i(TAG, "Activity found via MainActivity.mInstance: " + a.getClass().getName());
+        }
         if (a != null) current = a;
         return a;
     }
@@ -78,6 +93,7 @@ public final class ActivityTracker {
             }
             return fallback;
         } catch (Throwable t) {
+            Log.w(TAG, "ActivityThread scan failed (hidden API may be blocked): " + t);
             return null;
         }
     }
@@ -92,6 +108,7 @@ public final class ActivityTracker {
             Object o = f.get(null);
             return o instanceof Activity && usable((Activity) o) ? (Activity) o : null;
         } catch (Throwable t) {
+            Log.w(TAG, "MainActivity.mInstance lookup failed: " + t);
             return null;
         }
     }

@@ -5,6 +5,7 @@
 
 #define TAG "IngameBrowserMod"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 
 namespace browsermod {
 namespace {
@@ -58,6 +59,7 @@ bool ensureDexLoaded(JNIEnv *env) {
         LOGE("classes.dex not loaded (path=%s)", gDexPath.c_str());
         return false;
     }
+    LOGI("classes.dex loaded OK (path=%s)", gDexPath.c_str());
     if (!registerNativeCallbacks(env)) LOGE("RegisterNatives failed - window moves won't persist");
     return true;
 }
@@ -104,6 +106,8 @@ void bridge_initialize(JavaVM *vm, const std::string &dexPath, const std::string
         if (jmethodID init = guard.env->GetStaticMethodID(tracker, "init", "()V")) guard.env->CallStaticVoidMethod(tracker, init);
         if (guard.env->ExceptionCheck()) guard.env->ExceptionClear();
         guard.env->DeleteLocalRef(tracker);
+    } else {
+        LOGE("ActivityTracker class not found");
     }
 }
 

@@ -1,8 +1,8 @@
 """Package the mod into a .levipack: manifest.json + the .so + classes.dex.
 
 Usage:
-    python package_levipack.py --library build/.../libIngameBrowserMod.so \
-        --output dist/IngameBrowserMod.levipack --dex build_java/classes.dex
+  python package_levipack.py --library build/.../libIngameBrowserMod.so \
+    --output dist/IngameBrowserMod.levipack --dex build_java/classes.dex
 """
 import argparse
 import json
@@ -10,7 +10,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def make_manifest(library_name: str) -> dict:
@@ -66,7 +66,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         write_package(args.library.resolve(), args.output.resolve(),
-                      args.dex.resolve() if args.dex else None)
+                       args.dex.resolve() if args.dex else None)
     except Exception as error:
         print(error, file=sys.stderr)
         return 1

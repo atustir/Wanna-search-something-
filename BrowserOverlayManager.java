@@ -18,7 +18,6 @@ public final class BrowserOverlayManager {
     private static final String PREFS = "wanna_search_something";
     private static final int BUTTON_DP = 48;
     private static final int RETRY_MS = 500;
-    private static final int MAX_TRIES = 120;
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     private static Activity host;
@@ -57,7 +56,10 @@ public final class BrowserOverlayManager {
 
     public static void toggle() {
         UI.post(() -> {
-            if (!enabled) return;
+            if (!enabled) {
+                Log.w(TAG, "toggle() ignored: module not enabled yet");
+                return;
+            }
             frameOpen = !frameOpen;
             gen++;
             sync(0);
@@ -102,6 +104,11 @@ public final class BrowserOverlayManager {
         });
     }
 
+    // Retries forever (every RETRY_MS) as long as the module stays enabled and
+    // no newer sync() call has superseded this one (gen check) - no hard try
+    // cap, and an exception here reschedules instead of giving up for good,
+    // so a transient failure (Activity not ready, addContentView too early)
+    // self-heals instead of leaving the overlay stuck missing.
     private static void sync(final int tries) {
         try {
             if (!enabled) {
@@ -111,12 +118,10 @@ public final class BrowserOverlayManager {
             }
             Activity a = ActivityTracker.get();
             if (a == null) {
-                if (tries < MAX_TRIES) {
-                    final int g = gen;
-                    UI.postDelayed(() -> {
-                        if (g == gen) sync(tries + 1);
-                    }, RETRY_MS);
+                if (tries == 0 || tries % 10 == 0) {
+                    Log.w(TAG, "sync: no Activity yet (try " + tries + "), retrying every " + RETRY_MS + "ms");
                 }
+                retry(tries);
                 return;
             }
             if (a != host) {
@@ -138,8 +143,16 @@ public final class BrowserOverlayManager {
             }
             button.bringToFront();
         } catch (Throwable t) {
-            Log.e(TAG, "sync failed", t);
+            Log.e(TAG, "sync failed (try " + tries + "), retrying", t);
+            retry(tries);
         }
+    }
+
+    private static void retry(final int tries) {
+        final int g = gen;
+        UI.postDelayed(() -> {
+            if (g == gen) sync(tries + 1);
+        }, RETRY_MS);
     }
 
     private static void createButton(Activity a) {
@@ -165,6 +178,7 @@ public final class BrowserOverlayManager {
         lp.leftMargin = Math.round(bx * d);
         lp.topMargin = Math.round(by * d);
         a.addContentView(button, lp);
+        Log.i(TAG, "logo button added to " + a.getClass().getName());
     }
 
     private static void createFrame(Activity a) {
