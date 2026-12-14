@@ -1,11 +1,8 @@
 """Package the mod into a .levipack: manifest.json + the .so + classes.dex.
 
 Usage:
-  python package_levipack.py --library build/.../libIngameBrowserMod.so \
-      --output dist/IngameBrowserMod.levipack --dex build_java/classes.dex
-
-manifest.json is generated here (not stored as a file in the repo), same as
-Freecam's own packaging script.
+    python package_levipack.py --library build/.../libIngameBrowserMod.so \
+        --output dist/IngameBrowserMod.levipack --dex build_java/classes.dex
 """
 import argparse
 import json
@@ -13,17 +10,17 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def make_manifest(library_name: str) -> dict:
     return {
         "type": "preload-native",
-        "name": "In-Game Browser",
+        "name": "wanna search something?",
         "author": "AI-generated (Claude)",
         "description": (
-            "Browser WebView di dalam game dengan ukuran jendela yang bisa "
-            "disesuaikan (geser pojok, atau pakai preset) dan pemblokir iklan bawaan."
+            "In-game web browser with a resizable window and a built-in ad blocker. "
+            "Open it with the logo button."
         ),
         "version": VERSION,
         "entry": library_name,

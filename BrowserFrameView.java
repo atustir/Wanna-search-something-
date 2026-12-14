@@ -13,9 +13,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-// Root overlay view: title bar (drag to move) + WebView (content) + corner
-// handle (drag to resize). Added into the hosting Activity's own content view
-// by BrowserOverlayManager (Activity.addContentView).
 public class BrowserFrameView extends LinearLayout {
 
     public static final int MIN_WIDTH_DP = 180;
@@ -44,13 +41,13 @@ public class BrowserFrameView extends LinearLayout {
         LinearLayout titleBar = new LinearLayout(context);
         titleBar.setOrientation(HORIZONTAL);
         titleBar.setGravity(Gravity.CENTER_VERTICAL);
-        titleBar.setBackgroundColor(Color.parseColor("#1e293b"));
+        titleBar.setBackgroundColor(Color.parseColor("#000000"));
         titleBar.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, dp(TITLE_BAR_HEIGHT_DP)));
         titleBar.setPadding(dp(8), 0, dp(8), 0);
 
         TextView titleLabel = new TextView(context);
-        titleLabel.setText("In-Game Browser");
-        titleLabel.setTextColor(Color.parseColor("#cbd5e1"));
+        titleLabel.setText("wanna search something?");
+        titleLabel.setTextColor(Color.WHITE);
         titleLabel.setTextSize(11f);
         titleLabel.setLayoutParams(new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         titleBar.addView(titleLabel);
@@ -78,7 +75,7 @@ public class BrowserFrameView extends LinearLayout {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         View resizeHandle = new View(context);
-        resizeHandle.setBackgroundColor(Color.parseColor("#22c55e"));
+        resizeHandle.setBackgroundColor(Color.WHITE);
         FrameLayout.LayoutParams handleLp = new FrameLayout.LayoutParams(dp(HANDLE_SIZE_DP), dp(HANDLE_SIZE_DP));
         handleLp.gravity = Gravity.BOTTOM | Gravity.END;
         body.addView(resizeHandle, handleLp);
@@ -91,9 +88,17 @@ public class BrowserFrameView extends LinearLayout {
 
     public void loadUrl(String url) { webView.loadUrl(url); }
     public void setAdblockEnabled(boolean enabled) { client.setAdblockEnabled(enabled); }
-    public boolean isAdblockEnabled() { return client.isAdblockEnabled(); }
-    public int getBlockedCount() { return client.getBlockedCount(); }
     public void setOnBoundsCommittedListener(OnBoundsCommittedListener listener) { boundsListener = listener; }
+
+    public void setShown(boolean shown) {
+        setVisibility(shown ? VISIBLE : GONE);
+        if (shown) webView.onResume(); else webView.onPause();
+    }
+
+    public void destroyWebView() {
+        webView.stopLoading();
+        webView.destroy();
+    }
 
     public void detachFromParent() {
         ViewParent parent = getParent();
@@ -104,9 +109,6 @@ public class BrowserFrameView extends LinearLayout {
         widthDp = clamp(newWidthDp, MIN_WIDTH_DP, MAX_WIDTH_DP);
         heightDp = clamp(newHeightDp, MIN_HEIGHT_DP, MAX_HEIGHT_DP);
 
-        // Keep the window from being dragged fully off-screen: clamp so at
-        // least the whole window stays within the parent's current size
-        // (only possible once the parent has actually been laid out).
         int maxXDp = Integer.MAX_VALUE;
         int maxYDp = Integer.MAX_VALUE;
         ViewParent parentView = getParent();
@@ -140,9 +142,7 @@ public class BrowserFrameView extends LinearLayout {
                 dragLastY = e.getRawY();
                 return true;
             case MotionEvent.ACTION_MOVE:
-                int dxDp = pxToDp(e.getRawX() - dragLastX);
-                int dyDp = pxToDp(e.getRawY() - dragLastY);
-                setBoundsDp(xDp + dxDp, yDp + dyDp, widthDp, heightDp);
+                setBoundsDp(xDp + pxToDp(e.getRawX() - dragLastX), yDp + pxToDp(e.getRawY() - dragLastY), widthDp, heightDp);
                 dragLastX = e.getRawX();
                 dragLastY = e.getRawY();
                 return true;
@@ -161,9 +161,7 @@ public class BrowserFrameView extends LinearLayout {
                 dragLastY = e.getRawY();
                 return true;
             case MotionEvent.ACTION_MOVE:
-                int dwDp = pxToDp(e.getRawX() - dragLastX);
-                int dhDp = pxToDp(e.getRawY() - dragLastY);
-                setBoundsDp(xDp, yDp, widthDp + dwDp, heightDp + dhDp);
+                setBoundsDp(xDp, yDp, widthDp + pxToDp(e.getRawX() - dragLastX), heightDp + pxToDp(e.getRawY() - dragLastY));
                 dragLastX = e.getRawX();
                 dragLastY = e.getRawY();
                 return true;

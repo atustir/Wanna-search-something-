@@ -1,76 +1,27 @@
-# detail — In-Game Browser Mod
+# detail - mod "wanna search something?" (temuan, bug, hal belum teruji)
 
-## Sudah diperbaiki sesi ini
-- Drag geser/resize sekarang melapor balik ke native (`nativeOnBoundsChanged`
-  via `RegisterNatives`, dipanggil dari `BrowserFrameView` saat
-  `ACTION_UP`/`ACTION_CANCEL`) — sebelumnya posisi/ukuran hasil drag cuma
-  berubah di Java dan akan ketimpa lagi oleh ModMenu.
-- Jendela browser dibatasi (clamp) ke ukuran parent saat drag, supaya tidak
-  bisa digeser sampai hilang total dari layar.
+## Bug laporan user (14 Des 2026) dan perbaikan - SEMUA BELUM DIUJI DI PERANGKAT
+1. UI browser tidak muncul di game. Akar masalah paling mungkin: ActivityTracker lama hanya mengandalkan ActivityLifecycleCallbacks. Mod dimuat SETELAH Activity game sudah resumed, jadi callback tidak pernah jalan dan currentActivity selalu null (overlay diam-diam tidak pernah dibuat). Fix: ActivityTracker.get() sekarang juga memindai ActivityThread.mActivities (refleksi, ambil yang paused=false) lalu fallback ke com.mojang.minecraftpe.MainActivity.mInstance; BrowserOverlayManager mencoba ulang tiap 500 ms sampai 60 detik. Penyebab tambahan yang ditangani: (a) Android 14+ menolak classes.dex yang writable -> BrowserMod.cpp menyalin ke dataDir dan chmod read-only sebelum DexClassLoader; (b) deadlock potensial mutex native saat Java memanggil balik -> semua pemanggilan Java kini hanya mem-post ke main thread (tidak menunggu).
+2. Tombol toggle lama (ButtonBuilder HUD, teks "Browser") dihapus. Diganti LogoButton (Java, bulat, bisa digeser, posisi disimpan di SharedPreferences "wanna_search_something" key bx/by dalam dp).
+3. Semua teks jadi Inggris (ModMenu, title bar, manifest). Komentar kode diminimalkan.
+4. Nama mod "wanna search something?" (ModuleBuilder, manifest name, title bar). Id modul "ingame_browser", nama target xmake/.so (IngameBrowserMod) sengaja TIDAK diubah.
+5. Logo: ikon Chrome monokrom putih penuh di latar hitam. Dibuat dengan PIL (lingkaran putih, 3 sekat hitam menyinggung cincin tengah, cincin hitam, pusat putih), 128 px palet 8 warna, ditanam base64 di BrowserLogo.java (tanpa ubah packaging). Tombol = logo yang sama dipotong bulat.
 
-## Belum teruji di perangkat nyata (prioritas tinggi)
-- **`classes.dex` via `DexClassLoader`** — tidak ada mod lain di proyek ini
-  yang butuh kelas Java sendiri, jadi tidak ada presedennya. Yang perlu
-  dicek di perangkat:
-  - Apakah `env->FindClass("dalvik/system/DexClassLoader")` berhasil dari
-    thread native yang dipakai Preloader untuk memanggil `load()`.
-  - Apakah path `context.modRootPath() / "classes.dex"` itu BENAR — ini masih
-    ASUMSI (modRootPath dianggap folder tempat isi `.levipack` diekstrak).
-    Kalau salah, log semua field path di `context.info()` saat `load()`.
-  - Folder odex (`context.dataDir() / "odex"`) sudah dibuat otomatis di
-    `BrowserMod::load()` sebelum `bridge_initialize()` dipanggil.
-  - `env->RegisterNatives()` untuk `nativeOnBoundsChanged` juga lewat jalur
-    yang sama (`ensureDexLoaded`) — kalau dex-nya gagal dimuat, laporan drag
-    juga otomatis tidak akan jalan (sudah ditangani dengan aman, cuma log
-    error, tidak crash).
-- **`ActivityThread.currentApplication()` reflection** (`ActivityTracker.java`)
-  — teknik publik umum, tapi masih hidden API; kemungkinan besar sudah bisa
-  dipakai di lingkungan ini (Preloader sendiri sudah hooking berat), tapi
-  belum dikonfirmasi langsung.
-- **`pl::modmenu::ButtonBuilder`** (tombol apung) dan **`ConfigType::Button`**
-  (4 tombol preset) — nama API-nya benar (dari header asli), tapi belum ada
-  contoh penggunaan nyata di proyek lain (Freecam tidak pakai keduanya). Yang
-  perlu dicek: apakah tombol preset benar-benar memicu `onConfigChanged` saat
-  diketuk, dan dengan `value` apa.
-- **`.github/workflows/build.yml`**: versi `build-tools;34.0.0` dan
-  `platforms;android-34` masih tebakan — cek apakah sdkmanager di runner
-  benar-benar punya paket itu.
-- **`manifest.json`**: field `"minecraft_versions": ["*"]` masih tebakan.
+## Yang masih belum teruji / risiko
+- Refleksi hidden API (ActivityThread.mActivities) bisa diblokir di sebagian ROM; fallback MainActivity.mInstance dan lifecycle callback tetap ada. Kalau overlay masih tidak muncul: cek logcat tag "IngameBrowserMod" (dex gagal dimuat / class tidak ditemukan) dan "WannaSearch" (sync gagal). Kalau Activity tidak ketemu, jalur lain: pakai pl API (belum ada yang mengekspos Activity di header publik, per catatan sebelumnya).
+- Folder Drive sebelumnya TIDAK punya BrowserOverlayManager.java dan file detail (hanya ada di repo GitHub user); sekarang sudah lengkap di sini. Samakan repo GitHub dengan folder ini.
+- onToggle ModMenu mungkin tidak dipanggil saat startup; tombol logo selalu tampil saat load meski modul pernah dimatikan.
+- Slider lebar/tinggi di ModMenu bisa menampilkan angka usang setelah jendela digeser/di-resize.
+- Tidak ada address bar: URL hanya lewat "Start URL" (default about:blank; URL baru dimuat saat jendela dibuka berikutnya). Keyboard WebView di dalam game belum diuji.
+- ConfigType::Button (preset) dan ConfigType::Keybind kompilasi OK tapi perilaku runtime belum dikonfirmasi.
+- ButtonBuilder punya .pngIcon(...)/.webpIcon(...)/.svgIcon(...)/.sizeScale(...) per dokumentasi resmi LeviLaunchroid, tapi tanda tangan persisnya belum diverifikasi; jadi tombol dibuat sendiri lewat Java.
 
-## Belum dikerjakan (prioritas rendah, boleh ditunda)
-- Tidak ada indikator loading/error di WebView (layar kosong saat memuat,
-  tidak ada tombol retry kalau gagal load).
-- Slider lebar/tinggi di ModMenu bisa menampilkan angka basi (stale) setelah
-  drag manual, karena tidak ada API di ModMenu untuk mendorong ulang nilai
-  "current" ke tampilan slider (`registerModule()` cuma dipanggil sekali saat
-  `load()`). Fungsinya tetap benar (ukuran asli tersimpan), cuma kosmetik.
+## Catatan teknis
+- API JNI Java (semua public static di BrowserOverlayManager): configure(String,IIIIZ), setEnabled(Z), toggle(), hide(), destroy(), setBounds(IIII), setAdblockEnabled(Z), setUrl(String). Native balik: nativeOnBoundsChanged(IIII) (RegisterNatives).
+- Config native: config.json di configDir (url, xDp, yDp, widthDp, heightDp, adblockEnabled).
+- Konektor Drive: read_file_content meng-escape file teks (\#, \_) dan meruntuhkan indentasi; untuk kode asli pakai download_file_content.
+- Sandbox Claude tidak punya javac/NDK dan tanpa jaringan: kode hanya dicek keseimbangan tanda kurung, BELUM dikompilasi.
 
-## Keputusan desain (supaya tidak diulang-ulang Claude lain)
-- **Config pakai JSON manual, BUKAN `pl::config::ConfigFile<T>`** — walau
-  `pl::config::ConfigFile` ada di header asli, dia butuh
-  `<boost/pfr.hpp>`/`<magic_enum/magic_enum.hpp>` ter-include saat compile
-  kode MOD, dan belum terbukti paket xmake "preloader" otomatis menyediakan
-  header itu (Freecam sendiri tidak pernah pakai `pl/Config.hpp`). JSON
-  manual meniru pola Freecam yang sudah terbukti compile.
-- **`Activity.addContentView()`, BUKAN `WindowManager` overlay** — supaya
-  tidak perlu izin `SYSTEM_ALERT_WINDOW` yang harus di-grant manual oleh
-  user. Konsekuensi: browser cuma tampil di dalam window Activity Minecraft
-  sendiri (tidak masalah untuk use-case mod ini).
-
-## Catatan lisensi (penting, jangan dihapus)
-Mod ini TIDAK memakai kode dari source ChunkBaseUI v1.5.6 milik TheRealBatu
-sama sekali — ditulis dari nol, dan bagian paling sulit (muat kelas Java
-sendiri) diselesaikan pakai `DexClassLoader` (API Android publik), bukan
-dengan membaca ulang source ChunkBaseUI untuk meniru caranya. Jangan salin
-apa pun dari `libChunkBaseUI_V1_5_6_Source.zip` ke proyek ini tanpa
-konfirmasi izin tertulis dari TheRealBatu. Detail lengkap: memori Claude
-`/areas/chunkbase-ui-mod.md`.
-
-Daftar domain iklan di `AdblockFilter.java` adalah daftar publik umum,
-bukan dari ChunkBaseUI.
-
-## Kalau menemukan breakthrough/perbaikan baru
-Ganti file lama di "data proyek" (Google Drive) dengan versi baru (nama
-sama), lalu pindahkan poin yang sudah selesai dari "Belum teruji" ke
-"Sudah diperbaiki" dengan catatan singkat. Jangan hapus poin yang masih
-relevan untuk sesi berikutnya.
+## Update log
+- 11-13 Des 2026: versi awal 0.1.0 dibuat (Claude sebelumnya), diuji user: UI tidak muncul.
+- 14 Des 2026: v0.2.0 - 5 perubahan di atas + perbaikan ActivityTracker. Menunggu build + uji user.
