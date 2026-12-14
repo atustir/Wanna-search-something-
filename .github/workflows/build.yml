@@ -1,3 +1,7 @@
+# Place this file at .github/workflows/build.yml in the repo (kept flat here,
+# same as the other files - see file 'informasi'). Extends Freecam's proven
+# workflow with a javac+d8 step to produce classes.dex (see detail.md:
+# build-tools/platform version below is a guess, verify it installs).
 name: Build
 
 on:
